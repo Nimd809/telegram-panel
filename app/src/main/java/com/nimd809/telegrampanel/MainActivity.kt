@@ -2,12 +2,12 @@ package com.nimd809.telegrampanel
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.DownloadManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.view.View
-import android.webkit.CookieManager
-import android.webkit.DownloadListener
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -46,8 +46,13 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = true
 
-        CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+        // Cookies are disabled and any cookies left by an earlier app version are cleared.
+        android.webkit.CookieManager.getInstance().apply {
+            setAcceptCookie(false)
+            setAcceptThirdPartyCookies(webView, false)
+            removeAllCookies(null)
+            flush()
+        }
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -89,15 +94,29 @@ class MainActivity : Activity() {
             }
         }
 
-        webView.setDownloadListener(DownloadListener { url, _, _, mimeType, _ ->
+        // Save downloads directly to the device's public Downloads folder.
+        webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             try {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                if (mimeType != null) intent.type = mimeType
-                startActivity(intent)
+                val uri = Uri.parse(url)
+                val fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
+                val request = DownloadManager.Request(uri)
+                    .setTitle(fileName)
+                    .setDescription("در حال دانلود فایل")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                    .setAllowedOverMetered(true)
+                    .setAllowedOverRoaming(true)
+
+                if (!mimeType.isNullOrBlank()) request.setMimeType(mimeType)
+                if (!userAgent.isNullOrBlank()) request.addRequestHeader("User-Agent", userAgent)
+
+                val downloadManager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+                downloadManager.enqueue(request)
+                Toast.makeText(this, "دانلود شروع شد؛ نتیجه را در اعلان‌ها ببینید.", Toast.LENGTH_LONG).show()
             } catch (_: Exception) {
-                Toast.makeText(this, "برنامه‌ای برای باز کردن فایل پیدا نشد.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "شروع دانلود ناموفق بود.", Toast.LENGTH_LONG).show()
             }
-        })
+        }
 
         if (savedInstanceState == null) webView.loadUrl(startUrl)
         else webView.restoreState(savedInstanceState)
