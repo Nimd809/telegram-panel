@@ -46,12 +46,10 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = true
 
-        // Cookies are disabled and any cookies left by an earlier app version are cleared.
+        // Keep first-party and third-party cookies, as in the original app behavior.
         android.webkit.CookieManager.getInstance().apply {
-            setAcceptCookie(false)
-            setAcceptThirdPartyCookies(webView, false)
-            removeAllCookies(null)
-            flush()
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(webView, true)
         }
 
         webView.webViewClient = object : WebViewClient() {
