@@ -17,10 +17,12 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.Toast
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
+    private lateinit var swipeRefresh: SwipeRefreshLayout
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private val filePickerCode = 501
     private val startUrl = "https://worker.nima-telegram809.workers.dev/"
@@ -30,11 +32,17 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         val root = FrameLayout(this)
+        swipeRefresh = SwipeRefreshLayout(this)
         webView = WebView(this)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
         }
-        root.addView(webView, FrameLayout.LayoutParams(-1, -1))
+        swipeRefresh.addView(webView, FrameLayout.LayoutParams(-1, -1))
+        swipeRefresh.setOnRefreshListener {
+            webView.reload()
+        }
+        swipeRefresh.setColorSchemeResources(android.R.color.holo_blue_dark)
+        root.addView(swipeRefresh, FrameLayout.LayoutParams(-1, -1))
         root.addView(progress, FrameLayout.LayoutParams(-1, dp(3)))
         setContentView(root)
 
@@ -64,6 +72,7 @@ class MainActivity : Activity() {
                 error: WebResourceError
             ) {
                 if (request.isForMainFrame) {
+                    swipeRefresh.isRefreshing = false
                     Toast.makeText(this@MainActivity, "اتصال برقرار نشد؛ اینترنت را بررسی کنید.", Toast.LENGTH_LONG).show()
                 }
             }
@@ -73,6 +82,7 @@ class MainActivity : Activity() {
             override fun onProgressChanged(view: WebView, value: Int) {
                 progress.progress = value
                 progress.visibility = if (value >= 100) View.GONE else View.VISIBLE
+                if (value >= 100) swipeRefresh.isRefreshing = false
             }
 
             override fun onShowFileChooser(
