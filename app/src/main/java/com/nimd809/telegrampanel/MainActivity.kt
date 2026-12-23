@@ -92,14 +92,19 @@ class MainActivity : Activity() {
             }
         }
 
-        // Save downloads directly to the device's public Downloads folder.
+        // Handle WebView downloads inside the app via Android DownloadManager.
         webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             try {
                 val uri = Uri.parse(url)
+                if (uri.scheme != "https" && uri.scheme != "http") {
+                    Toast.makeText(this, "این نوع لینک دانلود مستقیم پشتیبانی نمی‌شود.", Toast.LENGTH_LONG).show()
+                    return@setDownloadListener
+                }
+
                 val fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
                 val request = DownloadManager.Request(uri)
                     .setTitle(fileName)
-                    .setDescription("در حال دانلود فایل")
+                    .setDescription("دانلود از Telegram Panel")
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
                     .setAllowedOverMetered(true)
@@ -108,11 +113,19 @@ class MainActivity : Activity() {
                 if (!mimeType.isNullOrBlank()) request.setMimeType(mimeType)
                 if (!userAgent.isNullOrBlank()) request.addRequestHeader("User-Agent", userAgent)
 
+                // Pass the WebView session to protected download endpoints.
+                val cookies = android.webkit.CookieManager.getInstance().getCookie(url)
+                if (!cookies.isNullOrBlank()) request.addRequestHeader("Cookie", cookies)
+
+                val referer = webView.url
+                if (!referer.isNullOrBlank()) request.addRequestHeader("Referer", referer)
+                request.addRequestHeader("Accept", "*/*")
+
                 val downloadManager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
                 downloadManager.enqueue(request)
-                Toast.makeText(this, "دانلود شروع شد؛ نتیجه را در اعلان‌ها ببینید.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "دانلود شروع شد؛ فایل در پوشه Downloads ذخیره می‌شود.", Toast.LENGTH_LONG).show()
             } catch (_: Exception) {
-                Toast.makeText(this, "شروع دانلود ناموفق بود.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "شروع دانلود ناموفق بود؛ دوباره تلاش کنید.", Toast.LENGTH_LONG).show()
             }
         }
 
